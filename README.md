@@ -11,6 +11,39 @@ Ergonomic Keyboard 4000 something to do.
 | Zoom rocker up / down | Act as the Fn/Globe key while held |
 | Home, Search, Back, Forward, Favorites (star) | Nothing (set them in Settings) |
 
+## Set up the keyboard in macOS first
+
+These steps are in macOS itself and don't need ErgoKeys. They're based on David
+Röthlisberger's article
+[The Microsoft Natural Ergonomic Keyboard 4000 on OS X](https://david.rothlis.net/keyboards/microsoft_natural_osx/)
+(2011), with the menu names updated for current macOS.
+
+### Swap Option and Command
+
+The Microsoft keyboard has the Windows key (macOS treats it as Command) next to
+the space bar and Alt (Option) one key further out. Apple keyboards have them
+the other way round. Swap them so Command is where your thumb expects it:
+
+1. Open **System Settings › Keyboard**.
+2. Click **Keyboard Shortcuts…**, then **Modifier Keys** in the sidebar.
+3. In **Select keyboard**, choose **Natural® Ergonomic Keyboard 4000**.
+4. Set **Option (⌥) key** to **⌘ Command**.
+5. Set **Command (⌘) key** to **⌥ Option**.
+6. Click **Done**.
+
+The setting applies only to this keyboard, so a MacBook's built-in keyboard
+keeps its normal layout. In the same panel you can also set **Caps Lock** to
+**Control** if you like.
+
+### Other tips from the article
+
+- **Don't install Microsoft's keyboard drivers.** The swap above is built into
+  macOS. The old drivers caused problems, such as remaps being lost at restart.
+- **F Lock** must be on for F1–F12 to work as function keys. Its state is kept
+  even after a restart.
+- **Home and End** scroll to the top and bottom of the page, as on Apple
+  keyboards, not to the start and end of the line.
+
 ## Build and install
 
 Needs macOS 15+ and the Xcode Command Line Tools.
