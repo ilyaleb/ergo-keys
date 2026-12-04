@@ -6,7 +6,8 @@ import IOKit.hid
 /// Opens the device without seizing it, so normal typing is untouched. Values on the
 /// regular keyboard page (0x07) are ignored and never logged.
 final class HIDListener {
-    var onPress: ((KeyID) -> Void)?
+    /// A known extra key was pressed (true) or released (false).
+    var onKey: ((KeyID, Bool) -> Void)?
     /// Every non-keyboard value (page, usage, value), for the "last key" display.
     var onRaw: ((UInt32, UInt32, Int) -> Void)?
     var onDeviceConnected: (() -> Void)?
@@ -68,16 +69,16 @@ final class HIDListener {
         onRaw?(page, usage, intValue)
 
         if page == HIDPage.microsoftVendor && usage == favoritesBitfieldUsage {
-            let newlyPressed = intValue & ~lastFavoriteBits
+            let changed = intValue ^ lastFavoriteBits
             lastFavoriteBits = intValue
-            for key in KeyID.favoriteKeys where newlyPressed & key.favoriteBit! != 0 {
-                onPress?(key)
+            for key in KeyID.favoriteKeys where changed & key.favoriteBit! != 0 {
+                onKey?(key, intValue & key.favoriteBit! != 0)
             }
             return
         }
 
-        if page == HIDPage.consumer, intValue != 0, let key = KeyID.fromConsumer(usage) {
-            onPress?(key)
+        if page == HIDPage.consumer, let key = KeyID.fromConsumer(usage) {
+            onKey?(key, intValue != 0)
         }
     }
 }

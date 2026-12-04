@@ -32,7 +32,11 @@ struct MenuContent: View {
             Button("Open Input Monitoring Settings…") { state.openInputMonitoringSettings() }
         } else {
             Text("Keyboard not available")
-            Button("Retry") { state.startListening() }
+            Button("Retry") { state.startServices() }
+        }
+        if state.fnLayerNeedsAccess {
+            Text("Fn + F-keys need Accessibility permission")
+            Button("Open Accessibility Settings…") { state.openAccessibilitySettings() }
         }
         Text("Last key: \(state.lastEvent)")
 

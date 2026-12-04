@@ -30,7 +30,23 @@ struct Config: Codable, Equatable {
     /// Keyboard to listen to. Defaults to the Natural Ergonomic Keyboard 4000.
     var vendorID: Int = 0x045E
     var productID: Int = 0x00DB
+    /// While a key bound to Fn is held, F1–F12 do Mac actions (brightness, Mission Control, …).
+    var fnLayer: Bool = true
     var bindings: [String: KeyBinding] = [:]
+
+    init(bindings: [String: KeyBinding]) {
+        self.bindings = bindings
+    }
+
+    /// Settings missing from an older config.json fall back to their defaults.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        browserBundleID = try c.decodeIfPresent(String.self, forKey: .browserBundleID) ?? browserBundleID
+        vendorID = try c.decodeIfPresent(Int.self, forKey: .vendorID) ?? vendorID
+        productID = try c.decodeIfPresent(Int.self, forKey: .productID) ?? productID
+        fnLayer = try c.decodeIfPresent(Bool.self, forKey: .fnLayer) ?? fnLayer
+        bindings = try c.decodeIfPresent([String: KeyBinding].self, forKey: .bindings) ?? [:]
+    }
 
     static let `default` = Config(bindings: [
         KeyID.fav1.rawValue: KeyBinding(kind: .openURL, value: "https://www.google.com"),
