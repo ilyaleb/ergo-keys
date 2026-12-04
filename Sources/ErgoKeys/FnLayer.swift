@@ -80,7 +80,8 @@ enum FnAction {
     }
 }
 
-/// While a key bound to Fn is held, turns F1–F12 into Mac actions (Fn+F3 → Mission Control, …).
+/// While a key bound to Fn is held, turns F1–F12 into Mac actions (Fn+F3 → Mission Control, …),
+/// arrows into Home/End/Page Up/Page Down, and Backspace into forward delete.
 ///
 /// macOS does this translation only for Apple keyboards. ErgoKeys knows when the rocker is
 /// held from the raw HID input, and an event tap swaps the F-key press for the Mac action.
@@ -91,6 +92,18 @@ final class FnLayer {
     private var heldFnKeys = Set<KeyID>()
     /// F-keys whose press was replaced, so their release is swallowed too.
     private var swallowedKeyCodes = Set<Int64>()
+    /// Arrow and Backspace keys whose press was turned into another key, so their release is too.
+    private var translatedKeyCodes = Set<Int64>()
+
+    /// Fn + key → key, as an Apple keyboard does it: arrows become Home/End/Page Up/Page Down,
+    /// Backspace (labeled "delete" on a Mac) becomes forward delete.
+    private static let navigationKeys: [Int64: CGKeyCode] = [
+        123: 115, // ← → Home
+        124: 119, // → → End
+        126: 116, // ↑ → Page Up
+        125: 121, // ↓ → Page Down
+        51: 117,  // Backspace → Forward Delete
+    ]
     private var tap: CFMachPort?
 
     var isRunning: Bool { tap != nil }
@@ -140,12 +153,23 @@ final class FnLayer {
             return Unmanaged.passUnretained(event)
         case .keyUp:
             let code = event.getIntegerValueField(.keyboardEventKeycode)
+            if translatedKeyCodes.remove(code) != nil, let target = Self.navigationKeys[code] {
+                post(target, down: false, flags: event.flags)
+                return nil
+            }
             return swallowedKeyCodes.remove(code) != nil ? nil : Unmanaged.passUnretained(event)
         case .keyDown:
             let code = event.getIntegerValueField(.keyboardEventKeycode)
-            guard isEnabled, !heldFnKeys.isEmpty, let action = FnAction(keyCode: code) else {
-                return Unmanaged.passUnretained(event)
+            guard isEnabled, !heldFnKeys.isEmpty else { return Unmanaged.passUnretained(event) }
+
+            // Fn + Control + arrows is macOS's shortcut for arranging windows; leave it alone.
+            if let target = Self.navigationKeys[code], !event.flags.contains(.maskControl) {
+                translatedKeyCodes.insert(code)
+                post(target, down: true, flags: event.flags) // auto-repeat presses come through here too
+                return nil
             }
+
+            guard let action = FnAction(keyCode: code) else { return Unmanaged.passUnretained(event) }
             swallowedKeyCodes.insert(code)
             let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             if !isRepeat || action.repeats {
@@ -155,6 +179,16 @@ final class FnLayer {
             return nil
         default:
             return Unmanaged.passUnretained(event)
+        }
+    }
+
+    /// Sends a replacement key, keeping modifiers such as Shift so Shift + Fn + → still selects.
+    private func post(_ keyCode: CGKeyCode, down: Bool, flags: CGEventFlags) {
+        // Post after the tap callback returns; posting inside it can stall input.
+        DispatchQueue.main.async {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: down)
+            event?.flags = flags
+            event?.post(tap: .cghidEventTap)
         }
     }
 }
