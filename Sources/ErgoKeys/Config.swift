@@ -4,7 +4,9 @@ enum ActionKind: String, Codable, CaseIterable, Identifiable {
     case none
     case openURL
     case openApp
+    case typeText
     case fn
+    case backspace
 
     var id: String { rawValue }
 
@@ -13,14 +15,19 @@ enum ActionKind: String, Codable, CaseIterable, Identifiable {
         case .none: return "Nothing"
         case .openURL: return "Open URL in browser"
         case .openApp: return "Open app"
+        case .typeText: return "Type text"
         case .fn: return "Act as Fn key"
+        case .backspace: return "Act as Backspace"
         }
     }
+
+    /// Kinds done by remapping the key in macOS (hidutil) rather than by ErgoKeys on a key press.
+    var isRemap: Bool { self == .fn || self == .backspace }
 }
 
 struct KeyBinding: Codable, Equatable {
     var kind: ActionKind
-    /// URL for `.openURL`; app path or bundle id for `.openApp`; unused otherwise.
+    /// URL for `.openURL`; app path or bundle id for `.openApp`; text for `.typeText`; unused otherwise.
     var value: String = ""
 }
 
@@ -46,6 +53,10 @@ struct Config: Codable, Equatable {
         productID = try c.decodeIfPresent(Int.self, forKey: .productID) ?? productID
         fnLayer = try c.decodeIfPresent(Bool.self, forKey: .fnLayer) ?? fnLayer
         bindings = try c.decodeIfPresent([String: KeyBinding].self, forKey: .bindings) ?? [:]
+        // Keys added in a newer version get their default action.
+        for (key, binding) in Config.default.bindings where bindings[key] == nil {
+            bindings[key] = binding
+        }
     }
 
     static let `default` = Config(bindings: [
@@ -58,6 +69,9 @@ struct Config: Codable, Equatable {
         KeyID.calculator.rawValue: KeyBinding(kind: .openApp, value: "/System/Applications/Calculator.app"),
         KeyID.zoomUp.rawValue: KeyBinding(kind: .fn),
         KeyID.zoomDown.rawValue: KeyBinding(kind: .fn),
+        KeyID.keypadLeftParen.rawValue: KeyBinding(kind: .typeText, value: "("),
+        KeyID.keypadRightParen.rawValue: KeyBinding(kind: .typeText, value: ")"),
+        KeyID.keypadBackspace.rawValue: KeyBinding(kind: .backspace),
     ])
 
     func binding(for key: KeyID) -> KeyBinding {
