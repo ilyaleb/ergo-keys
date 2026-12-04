@@ -1,0 +1,81 @@
+import Foundation
+
+enum ActionKind: String, Codable, CaseIterable, Identifiable {
+    case none
+    case openURL
+    case openApp
+    case fn
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .none: return "Nothing"
+        case .openURL: return "Open URL in browser"
+        case .openApp: return "Open app"
+        case .fn: return "Act as Fn key"
+        }
+    }
+}
+
+struct KeyBinding: Codable, Equatable {
+    var kind: ActionKind
+    /// URL for `.openURL`; app path or bundle id for `.openApp`; unused otherwise.
+    var value: String = ""
+}
+
+struct Config: Codable, Equatable {
+    /// Browser used for `.openURL` actions.
+    var browserBundleID: String = "com.google.Chrome"
+    /// Keyboard to listen to. Defaults to the Natural Ergonomic Keyboard 4000.
+    var vendorID: Int = 0x045E
+    var productID: Int = 0x00DB
+    var bindings: [String: KeyBinding] = [:]
+
+    static let `default` = Config(bindings: [
+        KeyID.fav1.rawValue: KeyBinding(kind: .openURL, value: "https://www.google.com"),
+        KeyID.fav2.rawValue: KeyBinding(kind: .openURL, value: "https://github.com"),
+        KeyID.fav3.rawValue: KeyBinding(kind: .openURL, value: "https://calendar.google.com"),
+        KeyID.fav4.rawValue: KeyBinding(kind: .openURL, value: "https://www.youtube.com"),
+        KeyID.fav5.rawValue: KeyBinding(kind: .openURL, value: "https://translate.google.com"),
+        KeyID.mail.rawValue: KeyBinding(kind: .openURL, value: "https://mail.google.com"),
+        KeyID.calculator.rawValue: KeyBinding(kind: .openApp, value: "/System/Applications/Calculator.app"),
+        KeyID.zoomUp.rawValue: KeyBinding(kind: .fn),
+        KeyID.zoomDown.rawValue: KeyBinding(kind: .fn),
+    ])
+
+    func binding(for key: KeyID) -> KeyBinding {
+        bindings[key.rawValue] ?? KeyBinding(kind: .none)
+    }
+}
+
+/// Loads and saves config.json in ~/Library/Application Support/ErgoKeys.
+enum ConfigFile {
+    static var url: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("ErgoKeys", isDirectory: true)
+        return dir.appendingPathComponent("config.json")
+    }
+
+    static func load() -> Config {
+        guard let data = try? Data(contentsOf: url),
+              let config = try? JSONDecoder().decode(Config.self, from: data)
+        else {
+            save(.default)
+            return .default
+        }
+        return config
+    }
+
+    static func save(_ config: Config) {
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(config).write(to: url, options: .atomic)
+        } catch {
+            NSLog("ErgoKeys: failed to save config: \(error)")
+        }
+    }
+}
