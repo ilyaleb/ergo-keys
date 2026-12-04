@@ -1,20 +1,29 @@
 import Foundation
 
-/// Turns keys bound to "Act as Fn key" into Apple's real Fn/Globe key, using macOS's
-/// built-in key remapping (`hidutil`), limited to this one keyboard.
+/// Turns keys bound to "Act as Fn key" into Apple's real Fn/Globe key, and keys bound to
+/// "Act as Backspace" into Backspace, using macOS's built-in key remapping (`hidutil`),
+/// limited to this one keyboard. Remapped keys behave like real keys, including auto-repeat.
 ///
 /// A `CGEvent` can only set the Fn flag on other key presses; it can't trigger the
 /// Fn/Globe key's own actions. A system-level mapping can.
 enum KeyRemapper {
     /// Apple vendor "top case" page 0xFF, usage 0x03: the Fn/Globe key.
     private static let appleFn: UInt64 = 0xFF_0000_0003
+    /// Keyboard page 0x07, usage 0x2A: Backspace (Delete on a Mac).
+    private static let backspace: UInt64 = 0x7_0000_002A
 
     static func apply(_ config: Config) {
         let mappings: [[String: UInt64]] = KeyID.allCases.compactMap { key in
-            guard config.binding(for: key).kind == .fn, let usage = key.consumerUsage else { return nil }
+            guard let hid = key.hidUsage else { return nil }
+            let destination: UInt64
+            switch config.binding(for: key).kind {
+            case .fn: destination = appleFn
+            case .backspace: destination = backspace
+            default: return nil
+            }
             return [
-                "HIDKeyboardModifierMappingSrc": (UInt64(HIDPage.consumer) << 32) | UInt64(usage),
-                "HIDKeyboardModifierMappingDst": appleFn,
+                "HIDKeyboardModifierMappingSrc": (UInt64(hid.page) << 32) | UInt64(hid.usage),
+                "HIDKeyboardModifierMappingDst": destination,
             ]
         }
         set(mappings, config: config)

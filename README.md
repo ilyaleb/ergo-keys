@@ -10,6 +10,20 @@ Ergonomic Keyboard 4000 something to do.
 | Calculator | Open Calculator |
 | Zoom rocker up / down | Act as the Fn/Globe key while held |
 | Home, Search, Back, Forward, Favorites (star) | Nothing (set them in Settings) |
+| Keypad ( and ) (above the number pad) | Type ( and ) |
+| Keypad ⌫ (above the number pad) | Backspace |
+
+While you hold the zoom rocker, F1–F12 work like the Fn row on a Mac keyboard:
+
+| Fn + | Action |
+|---|---|
+| F1 / F2 | Brightness down / up |
+| F3 | Mission Control |
+| F4 | Spotlight |
+| F7 / F8 / F9 | Previous track / Play-pause / Next track |
+| F10 / F11 / F12 | Mute / Volume down / Volume up |
+
+F5 and F6 stay plain F-keys. F Lock must be on for this to work.
 
 ## Set up the keyboard in macOS first
 
@@ -55,23 +69,43 @@ Needs macOS 15+ and the Xcode Command Line Tools.
 This builds `build/ErgoKeys.app`, copies it to `~/Applications` and starts it.
 A keyboard icon appears in the menu bar.
 
-On first start macOS asks for **Input Monitoring** permission. Allow it in
-System Settings › Privacy & Security › Input Monitoring. The app notices the
-change by itself within a couple of seconds.
+On first start macOS asks for two permissions, both in System Settings › Privacy &
+Security:
 
-The build is ad-hoc signed, and macOS links the permission to the signature. After
-a rebuild you may need to remove ErgoKeys from the Input Monitoring list and add it
-again. With a code-signing certificate you can avoid that:
-`SIGN_IDENTITY="Your Cert Name" ./build.sh install`.
+- **Input Monitoring**, to read the extra keys.
+- **Accessibility**, for Fn + F1–F12. Without it everything else still works.
+
+The app notices each permission by itself within a couple of seconds.
+
+macOS links the permissions to the app's signature. Without a signing
+certificate, each build gets a new ad-hoc signature, so after a rebuild you'd
+have to remove ErgoKeys from both lists and add it again. To avoid that, create
+a local signing certificate once:
+
+```bash
+./scripts/make-signing-cert.sh
+```
+
+It goes into its own keychain file (`~/Library/Keychains/ergokeys-signing.keychain-db`),
+not your login keychain, and `build.sh` uses it automatically. Grant the
+permissions once more after the first build signed with it; later rebuilds keep
+them. To use a different certificate, set `SIGN_IDENTITY="Cert Name"`.
+
+
 
 ## Configure
 
 Menu bar icon › **Settings…** lets you pick an action per key: open a URL, open
-an app, act as Fn, or nothing. Changes save immediately to
+an app, type text, act as Fn, act as Backspace, or nothing. Changes save immediately to
 `~/Library/Application Support/ErgoKeys/config.json`, which you can also edit by
 hand (restart the app afterwards).
 
 `browserBundleID` picks the browser for URLs (`com.google.Chrome` by default).
+`fnLayer` turns Fn + F1–F12 on or off (also in Settings).
+
+The Fn/Globe key also does its own thing when pressed alone, set in System
+Settings › Keyboard › **Press 🌐 key to**. If holding the rocker switches your
+input language or opens the emoji picker, set that to **Do Nothing**.
 
 If a key does nothing, press it and look at **Last key** in the menu. It shows
 the raw HID code (`page:usage = value`) the keyboard sent. Normal typing is never
@@ -85,12 +119,24 @@ shown or logged.
   `0x18A`, zoom `0x22D`/`0x22E`, …). Favorites 1–5 are Microsoft-only: one value
   at `0xFF00:0xFF05` in which each key is a bit (`0x01`…`0x10`).
 - **Actions** (`ActionRunner.swift`): `NSWorkspace` opens URLs in the chosen
-  browser and launches apps.
-- **Fn** (`KeyRemapper.swift`): a program can't fake the Fn/Globe key, so the app
-  uses macOS's own key remapping (`/usr/bin/hidutil`) for this keyboard only,
-  mapping the bound keys to Apple's Fn key (`0xFF00000003`). The mapping is set
+  browser and launches apps. "Type text" sends the characters as keyboard input,
+  so ( and ) come out right whatever input language is active (needs
+  Accessibility).
+- **Keys above the number pad**: the keyboard sends (, ) and ⌫ as keypad codes
+  `0x07:0xB6`, `0xB7` and `0xBB`, which macOS ignores (= works on its own).
+  ErgoKeys reads just these three codes from the keyboard page; it skips all
+  other typing.
+- **Fn and Backspace** (`KeyRemapper.swift`): a program can't fake the Fn/Globe
+  key, so the app uses macOS's own key remapping (`/usr/bin/hidutil`) for this
+  keyboard only, mapping the bound keys to Apple's Fn key (`0xFF00000003`) or to
+  Backspace (`0x70000002A`), so they behave like real keys, auto-repeat included. The mapping is set
   again when the keyboard is reconnected, and removed when the app quits. Only
   keys with real key codes can be Fn, so Favorites 1–5 can't.
+- **Fn + F1–F12** (`FnLayer.swift`): macOS turns Fn + F-keys into Mac actions only
+  for Apple keyboards. ErgoKeys knows when the rocker is held from the raw HID
+  input, and an event tap (`CGEventTap`, which needs Accessibility) replaces the
+  F-key press with the Mac action: media keys are sent the way Apple keyboards
+  send them, F3 opens Mission Control and F4 presses ⌘Space.
 
 ## License
 

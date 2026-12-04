@@ -3,9 +3,11 @@ import AppKit
 enum ActionRunner {
     static func run(_ binding: KeyBinding, browserBundleID: String) {
         switch binding.kind {
-        case .none, .fn:
-            // Fn is handled by the system through the hidutil mapping (see KeyRemapper).
+        case .none, .fn, .backspace:
+            // Remapped keys are handled by the system through hidutil (see KeyRemapper).
             break
+        case .typeText:
+            type(binding.value)
         case .openURL:
             guard let url = URL(string: binding.value.trimmingCharacters(in: .whitespaces)),
                   url.scheme != nil
@@ -30,6 +32,18 @@ enum ActionRunner {
                 return
             }
             NSWorkspace.shared.openApplication(at: appURL, configuration: NSWorkspace.OpenConfiguration())
+        }
+    }
+
+    /// Types text as if from the keyboard, whatever the input language. Needs Accessibility.
+    private static func type(_ text: String) {
+        guard !text.isEmpty else { return }
+        let utf16 = Array(text.utf16)
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
+            event.flags = []
+            event.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
+            event.post(tap: .cghidEventTap)
         }
     }
 }
