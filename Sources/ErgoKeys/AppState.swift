@@ -36,8 +36,10 @@ final class AppState: ObservableObject {
             MainActor.assumeIsolated { self?.handle(key, pressed: pressed) }
         }
         listener.onRaw = { [weak self] page, usage, value in
+            // Show presses only; a release (value 0) right after would hide them.
+            guard value != 0 else { return }
             MainActor.assumeIsolated {
-                self?.lastEvent = String(format: "0x%04X:0x%04X = %d", page, usage, value)
+                self?.lastEvent = Self.describe(page: page, usage: usage, value: value)
             }
         }
         listener.onDeviceConnected = { [weak self] in
@@ -87,6 +89,19 @@ final class AppState: ObservableObject {
                 MainActor.assumeIsolated { self?.startServices() }
             }
         }
+    }
+
+    /// "Calculator (0x000C:0x0192)", or "Unknown key (…)" for codes ErgoKeys doesn't know.
+    private static func describe(page: UInt32, usage: UInt32, value: Int) -> String {
+        let code = String(format: "0x%04X:0x%04X", page, usage)
+        let name: String
+        if page == HIDPage.microsoftVendor && usage == favoritesBitfieldUsage {
+            name = KeyID.favoriteKeys.filter { value & $0.favoriteBit! != 0 }.map(\.title)
+                .joined(separator: " + ")
+            return "\(name) (\(code), bit 0x\(String(value, radix: 16)))"
+        }
+        name = KeyID.from(page: page, usage: usage)?.title ?? "Unknown key"
+        return "\(name) (\(code))"
     }
 
     private func handle(_ key: KeyID, pressed: Bool) {
