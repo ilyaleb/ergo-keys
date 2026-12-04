@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds ErgoKeys.app into ./build. Run "./build.sh install" to also copy it to
-# ~/Applications and start it.
+# ~/Applications and start it, or "./build.sh dmg" to also make build/ErgoKeys.dmg
+# for sharing.
 #
 # Signing: ad-hoc by default. macOS ties the Input Monitoring permission to the
 # signature, so with ad-hoc signing you have to re-grant it after each rebuild.
@@ -20,6 +21,17 @@ cp "$BIN" "$APP/Contents/MacOS/ErgoKeys"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 codesign --force --options runtime --sign "$SIGN_IDENTITY" "$APP"
 echo "Built $APP"
+
+if [[ "${1:-}" == "dmg" ]]; then
+    STAGE="$(mktemp -d)"
+    cp -R "$APP" "$STAGE/"
+    ln -s /Applications "$STAGE/Applications"
+    rm -f build/ErgoKeys.dmg
+    hdiutil create -volname ErgoKeys -srcfolder "$STAGE" -ov -format UDZO build/ErgoKeys.dmg
+    codesign --force --sign "$SIGN_IDENTITY" build/ErgoKeys.dmg
+    rm -rf "$STAGE"
+    echo "Built build/ErgoKeys.dmg"
+fi
 
 if [[ "${1:-}" == "install" ]]; then
     DEST="$HOME/Applications/ErgoKeys.app"
