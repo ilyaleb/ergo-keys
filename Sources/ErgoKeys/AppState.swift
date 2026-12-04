@@ -8,7 +8,7 @@ final class AppState: ObservableObject {
         didSet {
             guard config != oldValue else { return }
             ConfigFile.save(config)
-            if fnKeys(config) != fnKeys(oldValue) {
+            if remappedKeys(config) != remappedKeys(oldValue) {
                 KeyRemapper.apply(config)
             }
             fnLayer.isEnabled = config.fnLayer
@@ -101,6 +101,14 @@ final class AppState: ObservableObject {
 
     private func fnKeys(_ config: Config) -> Set<KeyID> {
         Set(KeyID.allCases.filter { config.binding(for: $0).kind == .fn })
+    }
+
+    private func remappedKeys(_ config: Config) -> [KeyID: ActionKind] {
+        var result: [KeyID: ActionKind] = [:]
+        for key in KeyID.allCases where config.binding(for: key).kind.isRemap {
+            result[key] = config.binding(for: key).kind
+        }
+        return result
     }
 
     func binding(for key: KeyID) -> KeyBinding {

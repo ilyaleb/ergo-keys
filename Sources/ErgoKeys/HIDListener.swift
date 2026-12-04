@@ -57,8 +57,10 @@ final class HIDListener {
         let page = IOHIDElementGetUsagePage(element)
         let usage = IOHIDElementGetUsage(element)
 
-        // Skip ordinary typing and generic desktop controls.
-        guard page != 0x07, page != 0x01 else { return }
+        // Skip ordinary typing and generic desktop controls; only the few extra
+        // keyboard-page keys ErgoKeys handles get through.
+        guard page != 0x01 else { return }
+        guard page != HIDPage.keyboard || KeyID.keyboardPageUsages.contains(usage) else { return }
         // Large vendor blobs are not integers.
         guard IOHIDValueGetLength(value) <= 4 else { return }
         let intValue = IOHIDValueGetIntegerValue(value)
@@ -77,7 +79,7 @@ final class HIDListener {
             return
         }
 
-        if page == HIDPage.consumer, let key = KeyID.fromConsumer(usage) {
+        if let key = KeyID.from(page: page, usage: usage) {
             onKey?(key, intValue != 0)
         }
     }

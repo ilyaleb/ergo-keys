@@ -46,7 +46,7 @@ private struct KeyRow: View {
     @Binding var binding: KeyBinding
 
     private var kinds: [ActionKind] {
-        ActionKind.allCases.filter { $0 != .fn || key.supportsFn }
+        ActionKind.allCases.filter { !$0.isRemap || key.supportsRemap }
     }
 
     var body: some View {
@@ -66,8 +66,14 @@ private struct KeyRow: View {
             case .openApp:
                 TextField("/Applications/App.app or bundle id", text: $binding.value)
                 Button("Choose…", action: chooseApp)
+            case .typeText:
+                TextField("Text to type", text: $binding.value)
             case .fn:
                 Text("Held key acts as Fn/Globe")
+                    .foregroundStyle(.secondary)
+                Spacer()
+            case .backspace:
+                Text("Deletes like the Backspace key")
                     .foregroundStyle(.secondary)
                 Spacer()
             case .none:
