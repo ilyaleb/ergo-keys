@@ -91,3 +91,7 @@ shown or logged.
   mapping the bound keys to Apple's Fn key (`0xFF00000003`). The mapping is set
   again when the keyboard is reconnected, and removed when the app quits. Only
   keys with real key codes can be Fn, so Favorites 1–5 can't.
+
+## License
+
+[MIT](LICENSE) © 2026 Ilya Lebedev
