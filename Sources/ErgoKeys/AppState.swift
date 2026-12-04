@@ -11,23 +11,29 @@ final class AppState: ObservableObject {
             if fnKeys(config) != fnKeys(oldValue) {
                 KeyRemapper.apply(config)
             }
+            fnLayer.isEnabled = config.fnLayer
+            startServices()
         }
     }
     @Published private(set) var lastEvent = "none yet"
     @Published private(set) var hasAccess = false
     @Published private(set) var isListening = false
+    /// The Fn layer is wanted but can't run until Accessibility is granted.
+    @Published private(set) var fnLayerNeedsAccess = false
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     private let listener: HIDListener
+    private let fnLayer = FnLayer()
     private var retryTimer: Timer?
 
     init() {
         let config = ConfigFile.load()
         self.config = config
         listener = HIDListener(vendorID: config.vendorID, productID: config.productID)
+        fnLayer.isEnabled = config.fnLayer
 
-        listener.onPress = { [weak self] key in
-            MainActor.assumeIsolated { self?.handle(key) }
+        listener.onKey = { [weak self] key, pressed in
+            MainActor.assumeIsolated { self?.handle(key, pressed: pressed) }
         }
         listener.onRaw = { [weak self] page, usage, value in
             MainActor.assumeIsolated {
@@ -52,26 +58,45 @@ final class AppState: ObservableObject {
         }
 
         HIDListener.requestAccess()
-        startListening()
+        if wantsFnLayer {
+            FnLayer.hasAccess(prompt: true)
+        }
+        startServices()
         KeyRemapper.apply(config)
     }
 
-    /// Opens the keyboard; until Input Monitoring is granted, retries every 2 seconds.
-    func startListening() {
+    private var wantsFnLayer: Bool {
+        config.fnLayer && !fnKeys(config).isEmpty
+    }
+
+    /// Opens the keyboard and starts the Fn layer. Until Input Monitoring and Accessibility
+    /// are granted, retries every 2 seconds.
+    func startServices() {
         hasAccess = HIDListener.checkAccess()
-        isListening = listener.open() == kIOReturnSuccess
-        if isListening {
+        if !isListening {
+            isListening = listener.open() == kIOReturnSuccess
+        }
+        fnLayerNeedsAccess = wantsFnLayer && !fnLayer.start()
+
+        let done = isListening && !fnLayerNeedsAccess
+        if done {
             retryTimer?.invalidate()
             retryTimer = nil
         } else if retryTimer == nil {
             retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.startListening() }
+                MainActor.assumeIsolated { self?.startServices() }
             }
         }
     }
 
-    private func handle(_ key: KeyID) {
-        ActionRunner.run(config.binding(for: key), browserBundleID: config.browserBundleID)
+    private func handle(_ key: KeyID, pressed: Bool) {
+        let binding = config.binding(for: key)
+        if binding.kind == .fn || !pressed {
+            fnLayer.setFnKey(key, held: pressed && binding.kind == .fn)
+        }
+        if pressed {
+            ActionRunner.run(binding, browserBundleID: config.browserBundleID)
+        }
     }
 
     private func fnKeys(_ config: Config) -> Set<KeyID> {
@@ -97,6 +122,12 @@ final class AppState: ObservableObject {
             NSLog("ErgoKeys: launch at login change failed: \(error)")
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func openInputMonitoringSettings() {

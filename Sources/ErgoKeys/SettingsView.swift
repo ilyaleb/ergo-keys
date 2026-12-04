@@ -11,6 +11,15 @@ struct SettingsView: View {
                     .help("com.google.Chrome, com.apple.Safari, org.mozilla.firefox, …")
             }
 
+            Section {
+                Toggle("Fn + F1–F12 work like on a Mac keyboard", isOn: $state.config.fnLayer)
+            } header: {
+                Text("Fn layer")
+            } footer: {
+                Text("While a key set to “Act as Fn key” is held: F1/F2 brightness, F3 Mission Control, F4 Spotlight, F7–F9 media, F10–F12 volume. Needs Accessibility permission and F Lock on.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Keys") {
                 ForEach(KeyID.allCases) { key in
                     KeyRow(key: key, binding: Binding(
