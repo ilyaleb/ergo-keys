@@ -15,7 +15,8 @@ struct ErgoKeysApp: App {
             SettingsView()
                 .environmentObject(state)
         }
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 720, height: 760)
         .defaultLaunchBehavior(.suppressed)
     }
 }
@@ -25,22 +26,23 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        if state.isListening {
-            Text("Listening to the keyboard")
-        } else if !state.hasAccess {
-            Text("Needs Input Monitoring permission")
-            Button("Open Input Monitoring Settings…") { state.openInputMonitoringSettings() }
-        } else {
-            Text("Keyboard not available")
-            Button("Retry") { state.startServices() }
+        // Only show something here when ErgoKeys needs your attention.
+        if !state.isListening {
+            if !state.hasAccess {
+                Text("Needs Input Monitoring permission")
+                Button("Open Input Monitoring Settings…") { state.openInputMonitoringSettings() }
+            } else {
+                Text("Keyboard not connected")
+                Button("Retry") { state.startServices() }
+            }
         }
         if state.fnLayerNeedsAccess {
             Text("Fn + F-keys need Accessibility permission")
             Button("Open Accessibility Settings…") { state.openAccessibilitySettings() }
         }
-        Text("Last key: \(state.lastEvent)")
-
-        Divider()
+        if !state.isListening || state.fnLayerNeedsAccess {
+            Divider()
+        }
 
         Button("Settings…") {
             openWindow(id: "settings")
