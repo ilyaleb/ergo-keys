@@ -25,6 +25,19 @@ While you hold the zoom rocker, F1–F12 work like the Fn row on a Mac keyboard:
 
 F5 and F6 stay plain F-keys. F Lock must be on for this to work.
 
+The rocker also works with the arrows and Backspace, like Fn on a Mac keyboard:
+
+| Fn + | Action |
+|---|---|
+| ← / → | Home / End |
+| ↑ / ↓ | Page Up / Page Down |
+| Backspace | Delete forward (to the right), like the Delete key |
+
+Shift still works with these (Shift + Fn + → selects to the end). With Control
+held, the arrows stay arrows, so Fn + Control + arrows still arranges windows.
+macOS's other Fn shortcuts, such as Fn + E for emoji or Fn + F for full screen,
+work with the rocker without ErgoKeys' help.
+
 ## Set up the keyboard in macOS first
 
 These steps are in macOS itself and don't need ErgoKeys. They're based on David
@@ -101,7 +114,7 @@ an app, type text, act as Fn, act as Backspace, or nothing. Changes save immedia
 hand (restart the app afterwards).
 
 `browserBundleID` picks the browser for URLs (`com.google.Chrome` by default).
-`fnLayer` turns Fn + F1–F12 on or off (also in Settings).
+`fnLayer` turns the Fn layer (F-keys, arrows, Backspace) on or off (also in Settings).
 
 The Fn/Globe key also does its own thing when pressed alone, set in System
 Settings › Keyboard › **Press 🌐 key to**. If holding the rocker switches your
@@ -132,11 +145,15 @@ shown or logged.
   Backspace (`0x70000002A`), so they behave like real keys, auto-repeat included. The mapping is set
   again when the keyboard is reconnected, and removed when the app quits. Only
   keys with real key codes can be Fn, so Favorites 1–5 can't.
-- **Fn + F1–F12** (`FnLayer.swift`): macOS turns Fn + F-keys into Mac actions only
-  for Apple keyboards. ErgoKeys knows when the rocker is held from the raw HID
-  input, and an event tap (`CGEventTap`, which needs Accessibility) replaces the
-  F-key press with the Mac action: media keys are sent the way Apple keyboards
-  send them, F3 opens Mission Control and F4 presses ⌘Space.
+- **Fn + F1–F12, arrows and Backspace** (`FnLayer.swift`): macOS turns Fn + F-keys,
+  arrows and Backspace into other keys inside the keyboard's own driver, and only
+  when Fn is on the same device. On this keyboard the rocker and those keys are
+  on two different USB interfaces, so macOS never combines them. ErgoKeys knows
+  when the rocker is held from the raw HID input, and an event tap
+  (`CGEventTap`, which needs Accessibility) replaces the key press: media keys
+  are sent the way Apple keyboards send them, F3 opens Mission Control, F4
+  presses ⌘Space, and arrows and Backspace become Home, End, Page Up, Page Down
+  and forward delete.
 
 ## License
 
